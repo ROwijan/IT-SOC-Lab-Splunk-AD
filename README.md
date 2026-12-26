@@ -29,6 +29,8 @@ A hands-on home lab that combines **IT administration** (Windows Server, Active 
 - No default gateway is set on the host-only adapters. The NAT adapter provides the route to the internet.
 - Domain: `lab.local` (NetBIOS `LAB`). DC01 is the DNS server for the domain and forwards external names to `8.8.8.8`.
 
+![Host-only network](scenarios/screenshots/01-host-only-network.png)
+
 ## IT Administration
 
 The lab is not only a monitoring exercise: the environment itself had to be built and administered first. These are the IT tasks completed so far.
@@ -98,6 +100,9 @@ Only the `enp0s8` (host-only) block was added to the Netplan file, with a static
 - Enabled receiving on Splunk port `9997`.
 - Installed the Universal Forwarder on DC01 and WIN11-CL01, pointing to `192.168.56.20:9997`.
 - Enabled the event log inputs explicitly in `inputs.conf` (Application, Security and System, each with `disabled = 0`).
+
+![Receiving port](scenarios/screenshots/09-receiving-port.png)
+![Logs arriving](scenarios/screenshots/11-logs-arriving.png)
 
 ## 🔧 Troubleshooting & Lessons Learned
 
