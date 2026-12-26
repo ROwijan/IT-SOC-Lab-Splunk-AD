@@ -83,9 +83,9 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 
 ## 🎬 Scenarios
 
-| # | Scenario | MITRE ATT&CK | Status |
+| # | Scenario | Detection coverage (MITRE ATT&CK) | Status |
 |---|---|---|---|
-| 1 | Failed vs successful domain logons | T1110 Brute Force |  Done  |
+| 1 | Failed vs successful domain logons | T1110.001 Password Guessing (detection logic) | Done: console simulation |
 
 ## Setup highlights
 
