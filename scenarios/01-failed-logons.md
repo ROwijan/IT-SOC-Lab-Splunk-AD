@@ -1,8 +1,8 @@
 # 🎬 Scenario 1 — Failed vs Successful Domain Logons
 
-**MITRE ATT&CK:** [T1110 — Brute Force](https://attack.mitre.org/techniques/T1110/)
-**Data source:** Windows Security event log, forwarded to Splunk
-**Status:** Completed
+**Detection coverage (MITRE ATT&CK):** [T1110.001 — Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/)
+
+**Note:** The failed logons were typed manually at the client's console to generate the events. This scenario validates the detection logic, it is not a simulation of the attack technique. A network-based brute force from Kali is planned.
 
 ## 🖇️ Objective
 
