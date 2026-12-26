@@ -26,6 +26,8 @@ Generate failed and successful domain logons on a domain-joined client, find the
 
 > **Note:** The failed logons were generated at the console of the client, not from the attacker VM. A network-based attempt from Kali is planned for a later scenario.
 
+![Failed logon attempt](screenshots/12-failed-logon-attempt.png)
+
 ## 🔎 Investigation in Splunk
 
 **Failed logons (Event ID 4625):**
@@ -44,6 +46,9 @@ The search returned **6 events**, matching the 6 attempts. Opening one event sho
 | `Sub_Status` | 0xC000006A | The user name is valid, the password is wrong. (`0xC0000064` would mean the user does not exist) |
 | `Account_Name` | Two values | The machine account that processed the logon, and the target account |
 
+![Search 4625](screenshots/13-search-4625.png)
+![Event details](screenshots/14-event-4625-details.png)
+
 **Successful logons (Event ID 4624):**
 
 ```
@@ -53,6 +58,8 @@ index=main host=WIN11-CL01 EventCode=4624 Logon_Type=2 NOT Account_Name="DWM-*" 
 ```
 
 The `DWM-*` and `UMFD-*` accounts are virtual accounts Windows creates for every interactive session (Desktop Window Manager and User-Mode Font Driver). They are normal noise and are filtered out.
+
+![Search 4624](screenshots/15-search-4624.png)
 
 ## Detection logic
 
@@ -81,9 +88,14 @@ The search returns a row only when the condition is met, which is what triggers 
 | Trigger | Once |
 | Action | Add to Triggered Alerts, severity Medium |
 
+![Alert configuration](screenshots/16-alert-config.png)
+
 ## Result
 
 The alert fired at its first scheduled run. The result shows the target account with a count of 6.
+
+![Alert triggered](screenshots/17-alert-triggered.png)
+![Alert results](screenshots/17b-alert-results.png)
 
 ## Observations and limitations
 
