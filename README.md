@@ -1,2 +1,127 @@
-# IT-SOC-Lab-Splunk-AD
-IT + SOC home lab: Active Directory, Splunk Enterprise and Windows event log detections in VirtualBox.
+# 🖥️ IT-SOC-Lab-Splunk-AD — IT + SOC Home Lab (Splunk & Active Directory) 
+
+A hands-on home lab that combines **IT administration** (Windows Server, Active Directory, DNS) with **SOC monitoring** (Splunk Enterprise, Universal Forwarders, detection alerts). Everything runs in VirtualBox on an isolated host-only network.
+
+> This lab complements my earlier Wazuh-based project: [SOC-Lab](https://github.com/ROwijan/SOC-Lab). That one focuses on network scanning and SSH brute force. This one focuses on a **Windows domain environment** and **Splunk detections**.
+
+---
+
+## 📍 Overview
+
+- Build a small enterprise-style network with a domain controller, a domain-joined Windows 11 client, a Splunk SIEM and a Kali attacker.
+- Forward Windows event logs to Splunk and investigate authentication events.
+- Write detection alerts in SPL (Splunk Search Processing Language) and test them.
+- Document the build, the problems I hit, and how I solved them.
+
+## Lab architecture
+
+| VM | OS | Role | Host-only IP |
+|---|---|---|---|
+| DC01 | Windows Server 2022 | Domain controller (`lab.local`), DNS | 192.168.56.10 |
+| SPLUNK01 | Ubuntu Server | Splunk Enterprise (SIEM) | 192.168.56.20 |
+| WIN11-CL01 | Windows 11 | Domain-joined client (victim) | 192.168.56.30 |
+| KALI01 | Kali Linux | Attacker | 192.168.56.40 |
+
+**Network design**
+
+- Every VM has two adapters: **Adapter 1 = NAT** (internet access) and **Adapter 2 = Host-only** (lab traffic).
+- Host-only network: `192.168.56.0/24` (host adapter `192.168.56.1`). **DHCP is disabled**; all lab addresses are static.
+- No default gateway is set on the host-only adapters. The NAT adapter provides the route to the internet.
+- Domain: `lab.local` (NetBIOS `LAB`). DC01 is the DNS server for the domain and forwards external names to `8.8.8.8`.
+
+## IT Administration
+
+The lab is not only a monitoring exercise: the environment itself had to be built and administered first. These are the IT tasks completed so far.
+
+| Area | Task | How |
+|---|---|---|
+| Networking | Planned the address space and set static IPs on four VMs | Netplan (Linux), PowerShell `New-NetIPAddress` (Windows), `nmcli` (Kali) |
+| Active Directory | Installed AD DS and promoted DC01 to a domain controller for a new forest `lab.local` | `Install-WindowsFeature`, `Install-ADDSForest` |
+| DNS | Pointed clients to DC01, set a forwarder for external names, cleaned stale records, restricted DNS to the host-only address | DNS Server cmdlets, `dnscmd` |
+| Identity | Created an Organizational Unit and test domain users | `New-ADOrganizationalUnit`, `New-ADUser` |
+| Endpoint management | Joined Windows 11 to the domain | `Add-Computer` |
+| Linux services | Installed Splunk as a service running under a dedicated non-root user, enabled at boot | `systemd`, least privilege |
+| Remote administration | Managed the Linux server over SSH | OpenSSH |
+| Recovery | Took VM snapshots before risky changes (domain promotion, forwarder setup) | VirtualBox snapshots |
+
+**Planned IT tasks**
+
+- [ ] Group Policy: password and account lockout policy
+- [ ] Shared folder with role-based NTFS permissions
+- [ ] User lifecycle: password reset, disable and remove accounts
+- [ ] Backup and restore of the domain controller
+
+Each planned IT task also feeds a SOC scenario (for example, a lockout policy produces the events that a detection can watch).
+
+## Tools
+
+| Tool | Purpose |
+|---|---|
+| VirtualBox | Virtualization |
+| Splunk Enterprise 10.6.2.5 | SIEM: search, dashboards, alerts |
+| Splunk Universal Forwarder 10.9.0.3 | Ships Windows event logs to Splunk |
+| Active Directory Domain Services + DNS | Domain environment |
+| Kali Linux | Attack simulation (planned) |
+
+## ✅ Progress
+
+- [x] Network design and static addressing for all four VMs
+- [x] Connectivity verified between VMs (ping from Kali)
+- [x] Splunk Enterprise installed, running as a non-root user, starting at boot
+- [x] DC01 promoted to domain controller (`lab.local`) and DNS cleaned up
+- [x] WIN11-CL01 joined to the domain
+- [x] Universal Forwarders on DC01 and WIN11-CL01 sending Application, Security and System logs
+- [x] Scenario 1: failed vs successful domain logons (4625 / 4624) with a working Splunk alert
+- [ ] Sysmon telemetry on the Windows hosts
+- [ ] Attacks launched from Kali against the domain
+- [ ] Password spraying detection
+- [ ] Account lockout detection (4740)
+- [ ] Privileged group change detection (4728 / 4732)
+- [ ] Alert tuning (shorter window and throttling)
+
+## 🎬 Scenarios
+
+| # | Scenario | MITRE ATT&CK | Status |
+|---|---|---|---|
+| 1 | Failed vs successful domain logons | T1110 Brute Force |  Done  |
+
+## Setup highlights
+
+### 1. Static IP on the Splunk server (Netplan)
+Only the `enp0s8` (host-only) block was added to the Netplan file, with a static address `192.168.56.20/24` and no gateway. `netplan try` was used so a typo rolls back automatically.
+
+### 2. Domain controller
+- Installed the AD DS role and promoted DC01 with a new forest `lab.local`.
+- Pointed DC01's DNS to itself, and stopped the NAT adapter from registering its address in DNS (see lessons learned).
+
+### 3. Log collection
+- Enabled receiving on Splunk port `9997`.
+- Installed the Universal Forwarder on DC01 and WIN11-CL01, pointing to `192.168.56.20:9997`.
+- Enabled the event log inputs explicitly in `inputs.conf` (Application, Security and System, each with `disabled = 0`).
+
+## 🔧 Troubleshooting & Lessons Learned
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Splunk refused to start | Splunk 10 does not run as `root` by default | Ran it as the dedicated `splunk` user and fixed ownership of `/opt/splunk` |
+| Forwarder was connected but no Windows events arrived | The event log inputs were not enabled by the installer | Created `inputs.conf` in the forwarder's `etc/system/local` and restarted the service |
+| Clients could receive the wrong address for the domain controller | DC01 has two adapters and registered its NAT address (`10.0.2.15`) in DNS | Removed the stale records, stopped DNS registration on the NAT adapter, and limited DNS to listen on the host-only address |
+| Forwarder download failed with "connection forcibly closed" | PowerShell 5.1 defaulted to an older TLS version | Forced TLS 1.2 before the download |
+| `Account_Name` showed two values in 4625 events | The event contains both the machine account and the target account | Used `mvindex(Account_Name,1)` to get the target account |
+| Many logon events from `DWM-*` and `UMFD-*` | Normal virtual accounts created for every interactive session | Excluded them from the search to reduce noise |
+
+**Takeaways**
+
+1. A successful connection does not mean data is flowing: check the sources, not only the link.
+2. The forwarder's own log (`splunkd.log`) is the best starting point when diagnosing.
+3. On multi-homed servers, control which addresses DNS registers.
+4. Part of a SOC analyst's job is filtering normal noise so the real events stand out.
+5. Take a snapshot before any change that is hard to undo (for example, promoting a domain controller).
+
+## 🎯 Learning objectives
+
+- Design and document an isolated lab network with static addressing.
+- Deploy and manage an Active Directory domain with DNS.
+- Collect Windows logs with Splunk Universal Forwarders.
+- Read Windows security events and write detection logic in SPL.
+- Troubleshoot data-pipeline problems systematically.
