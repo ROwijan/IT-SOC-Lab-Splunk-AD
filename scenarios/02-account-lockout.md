@@ -14,7 +14,7 @@ IT side: configure an account lockout policy for the domain. SOC side: detect th
 
 A new domain has no lockout policy by default (`LockoutThreshold = 0`).
 
-![Policy before](scenarios/screenshots/18-lockout-policy-before.png)
+![Policy before](screenshots/18-lockout-policy-before.png)
 
 I set the domain account lockout policy in the **Default Domain Policy**:
 
