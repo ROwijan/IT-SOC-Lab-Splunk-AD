@@ -24,11 +24,11 @@ I set the domain account lockout policy in the **Default Domain Policy**:
 | Account lockout duration | 15 minutes | The account unlocks automatically after 15 minutes |
 | Reset account lockout counter after | 15 minutes | The failed-attempt counter resets after 15 minutes without failures |
 
-![Lockout settings](scenarios/screenshots/19-gpo-lockout-settings.png)
+![Lockout settings](screenshots/19-gpo-lockout-settings.png)
 
 After `gpupdate /force`, the new values were confirmed with `Get-ADDefaultDomainPasswordPolicy`.
 
-![Policy after](scenarios/screenshots/20-lockout-policy-after.png)
+![Policy after](screenshots/20-lockout-policy-after.png)
 
 The policy applies to **every account in the domain**, including `Administrator`. All tests used a single test account to avoid locking out the admin account.
 
@@ -36,11 +36,11 @@ The policy applies to **every account in the domain**, including `Administrator`
 
 On WIN11-CL01, I entered the test account with a wrong password 6 times at the sign-in screen. The account was locked.
 
-![Locked account screen](scenarios/screenshots/21-account-locked-screen.png)
+![Locked account screen](screenshots/21-account-locked-screen.png)
 
 On DC01, the account state confirmed the lockout (`LockedOut : True`, `BadLogonCount : 5`).
 
-![User locked out](scenarios/screenshots/22-user-locked-out.png)
+![User locked out](screenshots/22-user-locked-out.png)
 
 ## Part 3 — Detect in Splunk
 
@@ -50,7 +50,7 @@ The lockout event (**4740**) is logged on the **domain controller**, not on the 
 index=main host=DC01 EventCode=4740
 ```
 
-![Search 4740](scenarios/screenshots/23-search-4740.png)
+![Search 4740](screenshots/23-search-4740.png)
 
 Fields that matter in the event:
 
@@ -61,7 +61,7 @@ Fields that matter in the event:
 | `Caller_Computer_Name` | WIN11-CL01 | The **machine the failed attempts came from** |
 | `TaskCategory` | User Account Management | Event category |
 
-![Event details](scenarios/screenshots/24-event-4740-details.png)
+![Event details](screenshots/24-event-4740-details.png)
 
 A table that answers "who was locked out, and from where":
 
@@ -71,7 +71,7 @@ index=main host=DC01 EventCode=4740
 | table _time, locked_account, Caller_Computer_Name, host
 ```
 
-![Lockout table](scenarios/screenshots/24b-lockout-table.png)
+![Lockout table](screenshots/24b-lockout-table.png)
 
 ## ❗ Alert
 
@@ -85,11 +85,11 @@ index=main host=DC01 EventCode=4740
 | Throttle | 15 minutes |
 | Action | Add to Triggered Alerts, severity High |
 
-![Alert configuration](scenarios/screenshots/25-lockout-alert-config.png)
+![Alert configuration](screenshots/25-lockout-alert-config.png)
 
 The alert fired after the lockout.
 
-![Alert triggered](scenarios/screenshots/26-lockout-alert-triggered.png)
+![Alert triggered](screenshots/26-lockout-alert-triggered.png)
 
 ## Observations and lessons learned
 
