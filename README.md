@@ -42,13 +42,12 @@ The lab is not only a monitoring exercise: the environment itself had to be buil
 | DNS | Pointed clients to DC01, set a forwarder for external names, cleaned stale records, restricted DNS to the host-only address | DNS Server cmdlets, `dnscmd` |
 | Identity | Created an Organizational Unit and test domain users | `New-ADOrganizationalUnit`, `New-ADUser` |
 | Endpoint management | Joined Windows 11 to the domain | `Add-Computer` |
-| Linux services | Installed Splunk as a service running under a dedicated non-root user, enabled at boot | `systemd`, least privilege |
-| Remote administration | Managed the Linux server over SSH | OpenSSH |
-| Recovery | Took VM snapshots before risky changes (domain promotion, forwarder setup) | VirtualBox snapshots |
+| Group Policy | Configured the domain account lockout policy (threshold 5, duration 15 min, reset 15 min) | Group Policy Management, Default Domain Policy |
+| Linux services | Installed Splunk as a service running under a dedicated non-root user, with boot-start configured | `systemd`, least privilege |
 
 **Planned IT tasks**
 
-- [ ] Group Policy: password and account lockout policy
+- [ ] Password policy (length and complexity)
 - [ ] Shared folder with role-based NTFS permissions
 - [ ] User lifecycle: password reset, disable and remove accounts
 - [ ] Backup and restore of the domain controller
@@ -69,23 +68,25 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 
 - [x] Network design and static addressing for all four VMs
 - [x] Connectivity verified between VMs (ping from Kali)
-- [x] Splunk Enterprise installed, running as a non-root user, starting at boot
+- [x] Splunk Enterprise installed, running as a non-root user (boot-start configured)
 - [x] DC01 promoted to domain controller (`lab.local`) and DNS cleaned up
 - [x] WIN11-CL01 joined to the domain
 - [x] Universal Forwarders on DC01 and WIN11-CL01 sending Application, Security and System logs
 - [x] Scenario 1: failed vs successful domain logons (4625 / 4624) with a working Splunk alert
+- [x] Account lockout policy configured through Group Policy
+- [x] Scenario 2: account lockout detection (4740) with a working Splunk alert
 - [ ] Sysmon telemetry on the Windows hosts
 - [ ] Attacks launched from Kali against the domain
 - [ ] Password spraying detection
-- [ ] Account lockout detection (4740)
 - [ ] Privileged group change detection (4728 / 4732)
-- [ ] Alert tuning (shorter window and throttling)
+- [ ] Alert tuning for the failed logon alert (shorter window and throttling)
 
 ## 🎬 Scenarios
 
 | # | Scenario | Detection coverage (MITRE ATT&CK) | Status |
 |---|---|---|---|
-| 1 | Failed vs successful domain logons | T1110.001 Password Guessing (detection logic) | Done: console simulation |
+| 1 | [Failed vs successful domain logons](scenarios/01-failed-logons.md) | T1110.001 Password Guessing (detection logic) | Done: console simulation |
+| 2 | [Account lockout policy and detection](scenarios/02-account-lockout.md) | T1110.001 Password Guessing (detection logic) | Done: console simulation |
 
 ## Setup highlights
 
@@ -114,6 +115,7 @@ Only the `enp0s8` (host-only) block was added to the Netplan file, with a static
 | Forwarder download failed with "connection forcibly closed" | PowerShell 5.1 defaulted to an older TLS version | Forced TLS 1.2 before the download |
 | `Account_Name` showed two values in 4625 events | The event contains both the machine account and the target account | Used `mvindex(Account_Name,1)` to get the target account |
 | Many logon events from `DWM-*` and `UMFD-*` | Normal virtual accounts created for every interactive session | Excluded them from the search to reduce noise |
+| No events from DC01 in Splunk for about 3 days, so the first lockout test showed nothing | The Universal Forwarder service on DC01 had stopped | Restarted the service, confirmed it is set to Automatic, and now check `stats count by host` at the start of each session |
 
 **Takeaways**
 
@@ -122,6 +124,7 @@ Only the `enp0s8` (host-only) block was added to the Netplan file, with a static
 3. On multi-homed servers, control which addresses DNS registers.
 4. Part of a SOC analyst's job is filtering normal noise so the real events stand out.
 5. Take a snapshot before any change that is hard to undo (for example, promoting a domain controller).
+6. Verify log source health before investigating: a missing event can mean a silent data source, not that nothing happened.
 
 ## 🎯 Learning objectives
 
