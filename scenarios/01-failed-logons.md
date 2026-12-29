@@ -107,5 +107,5 @@ The alert fired at its first scheduled run. The result shows the target account 
 ## Next steps
 
 - Tune the alert (window and throttling).
-- Run a network-based attempt from Kali and compare `Logon_Type` and `Source_Network_Address`.
+- Done — see [Scenario 3](03-network-brute-force.md) for the network-based attempt from Kali.
 - Add detections for account lockout (4740) and privileged group changes (4728 / 4732).
