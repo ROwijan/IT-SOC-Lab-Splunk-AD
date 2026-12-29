@@ -103,4 +103,4 @@ The alert fired after the lockout.
 
 - The attempts were typed at the console, not sent over the network.
 - The threshold of 5 and the 15-minute values are lab settings.
-- Next: run a password-guessing attempt from Kali and compare `Caller_Computer_Name` and the 4625 source fields, then add a password spraying scenario.
+- Done — see [Scenario 3](03-network-brute-force.md). The `Caller_Computer_Name` field was empty for the network-sourced lockout, unlike the console-based one above; attribution instead came from the 4625 event's `Source_Network_Address`.
