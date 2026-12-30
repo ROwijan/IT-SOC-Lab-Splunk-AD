@@ -66,6 +66,8 @@ index=main host=DC01 EventCode=4728
 | table _time, performed_by, member, Group_Name
 ```
 
+![Detection search result](screenshots/34b-privileged-group-search-result.png)
+
 - `mvindex(Account_Name,0)` and `mvindex(Account_Name,1)` separate the two values of the multivalue field, as in earlier scenarios.
 - `rex ... "CN=(?<member>[^,]+)"` pulls just the account name out of the distinguished name.
 - The `search` line restricts the alert to the three most sensitive built-in groups; a change to an ordinary group would not match.
