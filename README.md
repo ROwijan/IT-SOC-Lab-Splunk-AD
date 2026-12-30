@@ -78,7 +78,7 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 - [ ] Sysmon telemetry on the Windows hosts
 - [x] Attacks launched from Kali against the domain (Scenario 3)
 - [x] Password spraying detection (Scenario 4)
-- [ ] Privileged group change detection (4728 / 4732)
+- [x] Privileged group change detection (4728 / 4732)
 - [ ] Alert tuning for the failed logon alert (shorter window and throttling)
 
 ## 🎬 Scenarios
@@ -89,6 +89,7 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 | 2 | [Account lockout policy and detection](scenarios/02-account-lockout.md) | T1110.001 Password Guessing (detection logic) | Done: console simulation |
 | 3 | [Network-based brute force (Kali → WIN11-CL01)](scenarios/03-network-brute-force.md) | T1110.001 Password Guessing (simulated attack) | Done |
 | 4 | [Password spraying](scenarios/04-password-spraying.md) | T1110.003 Password Spraying (simulated attack) | Done |
+| 5 | [Privileged group membership change](scenarios/05-privileged-group-change.md) | T1098 Account Manipulation (simulated) | Done |
 
 ## Setup highlights
 
@@ -120,6 +121,7 @@ Only the `enp0s8` (host-only) block was added to the Netplan file, with a static
 | No events from DC01 in Splunk for about 3 days, so the first lockout test showed nothing | The Universal Forwarder service on DC01 had stopped | Restarted the service, confirmed it is set to Automatic, and now check `stats count by host` at the start of each session |
 | NetExec SMB attempts failed with "NETBIOS connection timed out" | Windows 11 24H2 / Server 2025 enables mandatory SMB signing and a 2-second delay per failed NTLM attempt by default | Temporarily set `Set-SmbServerConfiguration -InvalidAuthenticationDelayTimeInMs 0` for the test, then restored it to 2000 |
 | `Set-NetConnectionProfile` failed: "cannot be changed from DomainAuthenticated" | The network was already correctly classified as domain-trusted, and Windows blocks changing it manually | Not an error to fix — confirmed with `Get-NetConnectionProfile` and skipped the step |
+| Several alert/search tests showed "no results" right after performing the action | The event had aged out of the default 15-minute search window before the search ran | Test first with a wider window (60 minutes), then confirm the production alert separately with its real window |
 
 **Takeaways**
 
