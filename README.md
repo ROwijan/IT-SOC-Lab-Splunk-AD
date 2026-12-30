@@ -77,7 +77,7 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 - [x] Scenario 2: account lockout detection (4740) with a working Splunk alert
 - [ ] Sysmon telemetry on the Windows hosts
 - [x] Attacks launched from Kali against the domain (Scenario 3)
-- [ ] Password spraying detection
+- [x] Password spraying detection (Scenario 4)
 - [ ] Privileged group change detection (4728 / 4732)
 - [ ] Alert tuning for the failed logon alert (shorter window and throttling)
 
@@ -88,6 +88,7 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 | 1 | [Failed vs successful domain logons](scenarios/01-failed-logons.md) | T1110.001 Password Guessing (detection logic) | Done: console simulation |
 | 2 | [Account lockout policy and detection](scenarios/02-account-lockout.md) | T1110.001 Password Guessing (detection logic) | Done: console simulation |
 | 3 | [Network-based brute force (Kali → WIN11-CL01)](scenarios/03-network-brute-force.md) | T1110.001 Password Guessing (simulated attack) | Done |
+| 4 | [Password spraying](scenarios/04-password-spraying.md) | T1110.003 Password Spraying (simulated attack) | Done |
 
 ## Setup highlights
 
@@ -118,6 +119,7 @@ Only the `enp0s8` (host-only) block was added to the Netplan file, with a static
 | Many logon events from `DWM-*` and `UMFD-*` | Normal virtual accounts created for every interactive session | Excluded them from the search to reduce noise |
 | No events from DC01 in Splunk for about 3 days, so the first lockout test showed nothing | The Universal Forwarder service on DC01 had stopped | Restarted the service, confirmed it is set to Automatic, and now check `stats count by host` at the start of each session |
 | NetExec SMB attempts failed with "NETBIOS connection timed out" | Windows 11 24H2 / Server 2025 enables mandatory SMB signing and a 2-second delay per failed NTLM attempt by default | Temporarily set `Set-SmbServerConfiguration -InvalidAuthenticationDelayTimeInMs 0` for the test, then restored it to 2000 |
+| `Set-NetConnectionProfile` failed: "cannot be changed from DomainAuthenticated" | The network was already correctly classified as domain-trusted, and Windows blocks changing it manually | Not an error to fix — confirmed with `Get-NetConnectionProfile` and skipped the step |
 
 **Takeaways**
 
