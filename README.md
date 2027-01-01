@@ -44,12 +44,12 @@ The lab is not only a monitoring exercise: the environment itself had to be buil
 | Endpoint management | Joined Windows 11 to the domain | `Add-Computer` |
 | Group Policy | Configured the domain account lockout policy (threshold 5, duration 15 min, reset 15 min) | Group Policy Management, Default Domain Policy |
 | Password policy | [Configured and tested the domain password policy](scenarios/06-it-tasks.md#password-policy) (min length 10, history 5, max age 90 days) | Group Policy Management, Default Domain Policy |
+| User lifecycle | [Created, reset, disabled, and removed a test account](scenarios/06-it-tasks.md#user-lifecycle), including a real password-policy obstacle during onboarding | Active Directory cmdlets (`New-ADUser`, `Disable-ADAccount`, `Remove-ADUser`) |
 | Linux services | Installed Splunk as a service running under a dedicated non-root user, with boot-start configured | `systemd`, least privilege |
 
 **Planned IT tasks**
 
 - [ ] Shared folder with role-based NTFS permissions
-- [ ] User lifecycle: password reset, disable and remove accounts
 - [ ] Backup and restore of the domain controller
 
 Each planned IT task also feeds a SOC scenario (for example, a lockout policy produces the events that a detection can watch).
@@ -80,6 +80,7 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 - [x] Password spraying detection (Scenario 4)
 - [x] Privileged group change detection (4728 / 4732)
 - [x] Domain password policy configured and tested (min length 10, history 5, max age 90 days)
+- [x] User lifecycle tested (onboarding, reset, disable, removal)
 - [ ] Alert tuning for the failed logon alert (shorter window and throttling)
 
 ## 🎬 Scenarios
