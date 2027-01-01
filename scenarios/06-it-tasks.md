@@ -138,11 +138,99 @@ Account creation can "succeed" at the command level while still leaving the acco
 
 ---
 
-## Shared Folder with Role-Based Permissions
+## 🫱🏻🫲🏻 Shared Folder with Role-Based Permissions
 
-**Status:** Not started yet
+**Status:** Completed and tested
 
-*(To be added: a shared folder with NTFS permissions scoped by security group, so only the right users can read or write to it.)*
+### Objective
+
+Create a shared folder on DC01 with access controlled by role, using security groups and NTFS permissions, and prove the restriction actually works — not just that it is configured.
+
+### Design
+
+| Item | Value |
+|---|---|
+| Folder | `C:\Shares\HR` |
+| Share name | `HR` |
+| Read/write group | `HR-ReadWrite` (member: `ahmad.owijan`) |
+| Read-only group | `HR-ReadOnly` (member: `rama.mohamad`) |
+
+### 1. Create the security groups and add members
+
+```powershell
+New-ADGroup -Name "HR-ReadWrite" -GroupScope Global -GroupCategory Security -Path "OU=LabUsers,DC=lab,DC=local"
+New-ADGroup -Name "HR-ReadOnly" -GroupScope Global -GroupCategory Security -Path "OU=LabUsers,DC=lab,DC=local"
+Add-ADGroupMember -Identity "HR-ReadWrite" -Members ahmad.owijan
+Add-ADGroupMember -Identity "HR-ReadOnly" -Members rama.mohamad
+```
+
+![Security groups created](screenshots/43-security-groups-created.png)
+
+### 2. Create the folder and set NTFS permissions
+
+Inheritance was removed first, to control access explicitly rather than relying on default parent permissions:
+
+```powershell
+$path = "C:\Shares\HR"
+New-Item -ItemType Directory -Path $path
+icacls $path /inheritance:r
+icacls $path /grant "LAB\HR-ReadWrite:(OI)(CI)M"
+icacls $path /grant "LAB\HR-ReadOnly:(OI)(CI)RX"
+icacls $path /grant "LAB\Domain Admins:(OI)(CI)F"
+```
+
+`M` = Modify (read, write, change), `RX` = Read & Execute, `F` = Full Control.
+
+![NTFS permissions](screenshots/44-ntfs-permissions.png)
+
+### 3. Share the folder over the network
+
+```powershell
+New-SmbShare -Name "HR" -Path "C:\Shares\HR" -FullAccess "LAB\Domain Admins" -ChangeAccess "LAB\HR-ReadWrite" -ReadAccess "LAB\HR-ReadOnly"
+```
+
+Share permissions are a second layer on top of NTFS permissions; the effective access is always the **more restrictive** of the two.
+
+### 4. Test from the client (WIN11-CL01)
+
+`runas` was used to run PowerShell as each test account without switching the full Windows session:
+
+```powershell
+runas /user:LAB\ahmad.owijan powershell
+```
+
+**`ahmad.owijan` (HR-ReadWrite) — write succeeds:**
+```powershell
+New-Item -ItemType File -Path "\\192.168.56.10\HR\test-readwrite.txt"
+```
+
+![Read-write success](screenshots/45-readwrite-success.png)
+
+**`rama.mohamad` (HR-ReadOnly) — write is denied:**
+```powershell
+runas /user:LAB\rama.mohamad powershell
+New-Item -ItemType File -Path "\\192.168.56.10\HR\test-readonly.txt"
+```
+
+```
+New-Item : Access to the path '\\192.168.56.10\HR\test-readonly.txt' is denied.
+```
+
+![Read-only write denied](screenshots/46-readonly-denied.png)
+
+**`rama.mohamad` — read still works**, confirming the restriction is specifically on writing, not all access:
+```powershell
+Get-ChildItem \\192.168.56.10\HR
+```
+
+![Read-only read succeeds](screenshots/46b-readonly-read-success.png)
+
+## Observations and lessons learned
+
+1. **Access by hostname failed where access by IP succeeded.** `\\DC01\HR\...` failed with "The network name cannot be found", while `\\192.168.56.10\HR\...` worked immediately. `Test-NetConnection DC01 -Port 445` showed the connection resolving to an IPv6 link-local address (`fe80::...`) instead of the expected IPv4 path — likely because IPv6 was being preferred for name resolution on an isolated host-only network with no real IPv6 routing between the VMs. Using the IPv4 address directly avoided the issue.
+2. **Share permissions and NTFS permissions both apply, and the stricter one wins.** Setting NTFS to Modify for a group is not enough on its own if the share-level permission for that group is more restrictive (or vice versa).
+3. **`runas` is a fast way to test as a different user** without a full sign-out/sign-in cycle, which matters when testing several accounts back to back.
+4. **A denial should always be paired with a success test for the same restriction** (read still works for the read-only group) — otherwise a "deny" result could just as easily mean something is broken rather than working as intended.
 
 ---
 
