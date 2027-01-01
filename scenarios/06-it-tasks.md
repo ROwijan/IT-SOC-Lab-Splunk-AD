@@ -78,9 +78,63 @@ Showing a policy's settings is not the same as proving it works. The weak-passwo
 
 ## ⏳ User Lifecycle
 
-**Status:** Not started yet
+**Status:** Completed and tested
 
-*(To be added: creating a new user, resetting a password, disabling an account, and removing one — the day-to-day account management tasks every IT role includes.)*
+### Objective
+
+Walk through the routine account management tasks an IT role handles for every employee: onboarding, a password reset, a temporary leave, and an offboarding.
+
+### 1. New hire — create the account
+
+```powershell
+$pw = Read-Host -AsSecureString "Password for new hire"
+New-ADUser -Name "layla" -SamAccountName layla -UserPrincipalName "layla@lab.local" -Path "OU=LabUsers,DC=lab,DC=local" -AccountPassword $pw -Enabled $true -ChangePasswordAtLogon $true
+Get-ADUser layla -Properties Enabled, PasswordExpired | Select-Object Name, Enabled, PasswordExpired
+```
+
+`-ChangePasswordAtLogon $true` forces the new user to set their own password on first sign-in, a standard onboarding practice.
+
+![New user created](screenshots/39-new-user-created.png)
+
+**A real obstacle hit here:** an earlier attempt used a password that did not meet the domain's complexity policy (set up in the Password Policy section above). `New-ADUser` created the account anyway, but Active Directory left it **disabled by default** rather than rejecting the creation outright — and `Enable-ADAccount` then failed with the same password-complexity error until the password was reset to a compliant one. This is a useful lesson on its own: a weak password supplied at creation time can silently produce a disabled account instead of a clean failure, so checking `Enabled` after creating any account is worth doing as a habit, not an afterthought.
+
+### 2. Password reset — an employee forgot their password
+
+```powershell
+$newpw = Read-Host -AsSecureString "Reset password for layla"
+Set-ADAccountPassword -Identity layla -NewPassword $newpw -Reset
+Set-ADUser -Identity layla -ChangePasswordAtLogon $true
+```
+
+![Password reset](screenshots/40-password-reset.png)
+
+### 3. Disable the account — an employee goes on extended leave
+
+```powershell
+Disable-ADAccount -Identity layla
+Get-ADUser layla -Properties Enabled | Select-Object Name, Enabled
+```
+
+![Account disabled](screenshots/41-account-disabled.png)
+
+**Verification:** attempting to sign in as `layla` on WIN11-CL01 after disabling the account was rejected.
+
+![Disabled login rejected](screenshots/41b-disabled-login-rejected.png)
+
+### 4. Remove the account — the employee leaves the company
+
+```powershell
+Remove-ADUser -Identity layla -Confirm:$false
+Get-ADUser -Filter "SamAccountName -eq 'layla'"
+```
+
+The second command returns nothing, confirming the account no longer exists.
+
+![Account removed](screenshots/42-account-removed.png)
+
+### Lesson
+
+Account creation can "succeed" at the command level while still leaving the account unusable, if a dependent policy (like password complexity) silently blocks a later step such as enabling it. Checking the actual resulting state (`Enabled`, `PasswordExpired`) after every lifecycle action — not just trusting that a command returned without an error — is what catches this kind of gap.
 
 ---
 
