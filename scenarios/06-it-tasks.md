@@ -236,6 +236,84 @@ Get-ChildItem \\192.168.56.10\HR
 
 ## Domain Controller Backup and Restore
 
-**Status:** Not started yet
+**Status:** Completed and tested
 
-*(To be added: backing up DC01's system state and restoring from it, to show recovery works, not just that a backup file exists.)*
+### Objective
+
+Back up DC01's system state and prove recovery actually works, using a deliberately deleted Active Directory object rather than a full, riskier system-state restore.
+
+### Why a full restore was not performed
+
+A complete system state recovery requires rebooting DC01 into **Directory Services Restore Mode (DSRM)**, a specialized recovery boot mode. That process can temporarily disrupt the domain and carries real risk even with a VirtualBox snapshot as a fallback. Instead, a more common and safer real-world scenario was used: **AD Recycle Bin**, which recovers an individual deleted object without touching the rest of the domain controller. The full backup itself is still taken and documented, as the deeper line of defense a real DC would also need.
+
+### 1. Add and prepare a dedicated backup disk
+
+`Windows Server Backup` cannot target the same disk as the OS for a system-state backup, so a second virtual disk was added in VirtualBox and initialized on DC01:
+
+```powershell
+Get-Disk
+Initialize-Disk -Number 1 -PartitionStyle GPT
+New-Partition -DiskNumber 1 -UseMaximumSize -DriveLetter G
+Format-Volume -DriveLetter G -FileSystem NTFS -NewFileSystemLabel "Backup"
+```
+
+**Obstacle hit:** the first attempt used drive letter `E`, which failed with *"The requested access path is already in use."* `Get-Volume` showed three leftover VirtualBox Guest Additions CD-ROM drives occupying `D`, `E`, and `F` from earlier sessions. Drive `G` was free and used instead.
+
+![Backup disk initialized](screenshots/47-backup-disk-initialized.png)
+
+### 2. Install the backup feature and enable AD Recycle Bin
+
+```powershell
+Install-WindowsFeature -Name Windows-Server-Backup
+Enable-ADOptionalFeature -Identity 'Recycle Bin Feature' -Scope ForestOrConfigurationSet -Target 'lab.local' -Confirm:$false
+Get-ADOptionalFeature -Filter 'Name -eq "Recycle Bin Feature"' | Select-Object Name, EnabledScopes
+```
+
+AD Recycle Bin cannot be disabled once enabled, so this was a deliberate, one-way step.
+
+![Recycle Bin enabled](screenshots/48-recycle-bin-enabled.png)
+
+### 3. Back up the system state
+
+```powershell
+wbadmin start systemstatebackup -backupTarget:G: -quiet
+```
+
+![Backup completed](screenshots/49-backup-completed.png)
+
+```powershell
+wbadmin get versions
+```
+
+![Backup versions](screenshots/49b-backup-versions.png)
+
+### 4. Simulate an accidental deletion and restore it
+
+```powershell
+New-ADUser -Name "hiba" -SamAccountName hiba -Path "OU=LabUsers,DC=lab,DC=local" -Enabled $false
+Get-ADUser hiba
+```
+
+![Test object created](screenshots/50-test-user-for-deletion.png)
+
+```powershell
+Remove-ADObject -Identity (Get-ADUser hiba).DistinguishedName -Confirm:$false
+Get-ADUser -Filter "SamAccountName -eq 'hiba'"
+```
+
+The second command returns nothing, confirming the object is gone.
+
+![Object deleted](screenshots/51-accidentally-deleted.png)
+
+```powershell
+Get-ADObject -Filter "SamAccountName -eq 'hiba'" -IncludeDeletedObjects | Restore-ADObject
+Get-ADUser hiba
+```
+
+![Object restored](screenshots/52-object-restored.png)
+
+## Observations and lessons learned
+
+1. **A backup and AD Recycle Bin solve different problems.** The system-state backup protects against losing the domain controller entirely; AD Recycle Bin protects against the far more common case of someone deleting the wrong object. Both matter, and neither replaces the other.
+2. **Leftover virtual media can silently claim drive letters.** Three stale Guest Additions CD-ROM mounts from earlier sessions blocked the expected drive letter; checking `Get-Volume` before assuming a letter is free avoided a repeated failure.
+3. **AD Recycle Bin is a one-way switch.** Enabling it is a deliberate decision with no native way back, which is itself worth knowing before doing it on a production domain.
