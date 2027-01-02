@@ -47,12 +47,7 @@ The lab is not only a monitoring exercise: the environment itself had to be buil
 | User lifecycle | [Created, reset, disabled, and removed a test account](scenarios/06-it-tasks.md#user-lifecycle), including a real password-policy obstacle during onboarding | Active Directory cmdlets (`New-ADUser`, `Disable-ADAccount`, `Remove-ADUser`) |
 | Shared folder permissions | [Created a role-based shared folder](scenarios/06-it-tasks.md#shared-folder-with-role-based-permissions) with NTFS + share permissions across two security groups, tested with both a successful write and a denied write | Active Directory groups, `icacls`, `New-SmbShare` |
 | Linux services | Installed Splunk as a service running under a dedicated non-root user, with boot-start configured | `systemd`, least privilege |
-
-**Planned IT tasks**
-
-- [ ] Backup and restore of the domain controller
-
-Each planned IT task also feeds a SOC scenario (for example, a lockout policy produces the events that a detection can watch).
+| Backup & restore | [Backed up DC01's system state and recovered a deleted AD object via AD Recycle Bin](scenarios/06-it-tasks.md#domain-controller-backup-and-restore) | Windows Server Backup, `wbadmin`, AD Recycle Bin |
 
 ## Tools
 
@@ -82,6 +77,7 @@ Each planned IT task also feeds a SOC scenario (for example, a lockout policy pr
 - [x] Domain password policy configured and tested (min length 10, history 5, max age 90 days)
 - [x] User lifecycle tested (onboarding, reset, disable, removal)
 - [x] Shared folder with role-based permissions (NTFS + share) tested
+- [x] DC system-state backup and AD Recycle Bin restore tested
 - [ ] Alert tuning for the failed logon alert (shorter window and throttling)
 
 ## 🎬 Scenarios
